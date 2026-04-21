@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Macro Command Center</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #0a0c0f;
+  --bg2: #111318;
+  --bg3: #181c23;
+  --border: rgba(255,255,255,0.07);
+  --border-bright: rgba(255,255,255,0.14);
+  --text: #e8eaf0;
+  --text2: #8b90a0;
+  --text3: #555a6a;
+  --accent: #c8f064;
+  --accent2: #64c8f0;
+  --accent3: #f0a064;
+  --red: #f06464;
+  --green: #64d494;
+  --amber: #f0c864;
+  --purple: #a864f0;
+  --mono: 'Space Mono', monospace;
+  --sans: 'DM Sans', sans-serif;
+  --radius: 8px;
+  --radius-lg: 14px;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 14px; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* grid texture */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image: linear-gradient(rgba(255,255,255,.015) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(255,255,255,.015) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ─── HEADER ─────────────────────────────────────────────── */
+header {
+  position: sticky; top: 0; z-index: 100;
+  background: rgba(10,12,15,0.92);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--border);
+  padding: 0 32px;
+  display: flex; align-items: center; justify-content: space-between;
+  height: 56px;
+}
+.logo {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: .12em;
+  color: var(--accent);
+  text-transform: uppercase;
+}
+.logo span { color: var(--text3); }
+.header-right { display: flex; align-items: center; gap: 20px; }
+.datestamp {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--text3);
+  letter-spacing: .06em;
+}
+#clock {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--accent2);
+}
+.regime-badge {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  border-radius: 4px;
+  background: rgba(240,100,100,0.12);
+  border: 1px solid rgba(240,100,100,0.3);
+  color: var(--red);
+}
+
+/* ─── LAYOUT ─────────────────────────────────────────────── */
+.shell { position: relative; z-index: 1; }
+nav {
+  display: flex; gap: 2px;
+  padding: 12px 32px 0;
+  border-bottom: 1px solid var(--border);
+}
+.nav-btn {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  padding: 8px 16px;
+  border: none; background: none;
+  color: var(--text3);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: color .15s, border-color .15s;
+  margin-bottom: -1px;
+}
+.nav-btn:hover { color: var(--text); }
+.nav-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+.panel { display: none; padding: 28px 32px; }
+.panel.active { display: block; }
+
+/* ─── PULSE STRIP ────────────────────────────────────────── */
+.pulse-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  margin-bottom: 24px;
+}
+.pulse-item {
+  background: var(--bg2);
+  padding: 16px 18px;
+  transition: background .15s;
+}
+.pulse-item:hover { background: var(--bg3); }
+.pulse-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--text3);
+  margin-bottom: 8px;
+}
+.pulse-val {
+  font-family: var(--mono);
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: -.02em;
+}
+.pulse-chg {
+  font-family: var(--mono);
+  font-size: 10px;
+  margin-top: 4px;
+}
+.chg-up { color: var(--green); }
+.chg-dn { color: var(--red); }
+.chg-neu { color: var(--text3); }
+
+/* ─── SECTION LABEL ──────────────────────────────────────── */
+.section-label {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--text3);
+  margin-bottom: 14px;
+  display: flex; align-items: center; gap: 10px;
+}
+.section-label::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+/* ─── GRID LAYOUTS ───────────────────────────────────────── */
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+.grid-auto { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-bottom: 20px; }
+
+/* ─── CARD ───────────────────────────────────────────────── */
+.card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+}
+.card-title {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--text3);
+  margin-bottom: 16px;
+}
+
+/* ─── DATA TABLE ─────────────────────────────────────────── */
+.dt { width: 100%; border-collapse: collapse; }
+.dt th {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--text3);
+  text-align: left;
+  padding: 0 8px 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+.dt td {
+  padding: 8px 8px 8px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text2);
+  vertical-align: middle;
+}
+.dt tr:last-child td { border-bottom: none; }
+.dt td.name { color: var(--text); font-weight: 500; }
+.dt td.mono { font-family: var(--mono); font-size: 11px; }
+
+/* ─── BADGE ──────────────────────────────────────────────── */
+.badge {
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+.b-green { background: rgba(100,212,148,.12); color: var(--green); border: 1px solid rgba(100,212,148,.25); }
+.b-red   { background: rgba(240,100,100,.12); color: var(--red);   border: 1px solid rgba(240,100,100,.25); }
+.b-amber { background: rgba(240,200,100,.12); color: var(--amber); border: 1px solid rgba(240,200,100,.25); }
+.b-blue  { background: rgba(100,200,240,.12); color: var(--accent2); border: 1px solid rgba(100,200,240,.25); }
+.b-neu   { background: rgba(255,255,255,.05); color: var(--text3); border: 1px solid var(--border); }
+.b-acc   { background: rgba(200,240,100,.12); color: var(--accent); border: 1px solid rgba(200,240,100,.25); }
+
+/* ─── SIGNAL ROW ─────────────────────────────────────────── */
+.sig-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+.sig-row:last-child { border-bottom: none; }
+.sig-name { color: var(--text2); display: flex; align-items: center; gap: 8px; }
+.dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+.dot-g { background: var(--green); box-shadow: 0 0 6px var(--green); }
+.dot-r { background: var(--red);   box-shadow: 0 0 6px var(--red); }
+.dot-a { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
+.dot-b { background: var(--accent2); }
+.sig-val { font-family: var(--mono); font-size: 11px; color: var(--text); }
+
+/* ─── REGIME 2x2 ─────────────────────────────────────────── */
+.regime-grid {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 1px; background: var(--border);
+  border-radius: var(--radius-lg); overflow: hidden;
+  margin-bottom: 24px;
+}
+.rc {
+  background: var(--bg2);
+  padding: 20px;
+  text-align: center;
+  transition: background .15s;
+}
+.rc:hover { background: var(--bg3); }
+.rc.here { background: rgba(240,100,100,0.08); border: 1px solid rgba(240,100,100,.2); }
+.rc-label { font-family: var(--mono); font-size: 9px; color: var(--text3); letter-spacing:.08em; text-transform:uppercase; margin-bottom: 8px; }
+.rc-name { font-size: 13px; font-weight: 600; color: var(--text3); }
+.rc.here .rc-name { color: var(--red); }
+.rc-tag { font-family: var(--mono); font-size: 9px; color: var(--text3); margin-top: 4px; }
+.rc.here .rc-tag { color: rgba(240,100,100,.7); }
+
+/* ─── ALERT ──────────────────────────────────────────────── */
+.alert {
+  background: rgba(240,100,100,0.07);
+  border: 1px solid rgba(240,100,100,.2);
+  border-radius: var(--radius);
+  padding: 14px 18px;
+  margin-bottom: 20px;
+  font-size: 12px;
+  color: rgba(240,100,100,.9);
+  line-height: 1.6;
+}
+.alert strong { color: var(--red); font-weight: 600; }
+
+.info-box {
+  background: rgba(100,200,240,0.05);
+  border: 1px solid rgba(100,200,240,.15);
+  border-radius: var(--radius);
+  padding: 14px 18px;
+  margin-bottom: 20px;
+  font-size: 12px;
+  color: var(--text2);
+  line-height: 1.6;
+}
+.info-box strong { color: var(--accent2); }
+
+/* ─── THESIS CARD ────────────────────────────────────────── */
+.thesis {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+  margin-bottom: 12px;
+  transition: border-color .15s;
+}
+.thesis:hover { border-color: var(--border-bright); }
+.thesis-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+.thesis-title { font-size: 14px; font-weight: 600; color: var(--text); }
+.thesis-meta { font-family: var(--mono); font-size: 9px; color: var(--text3); margin-bottom: 10px; letter-spacing: .06em; }
+.thesis-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.thesis-block { background: var(--bg3); border-radius: var(--radius); padding: 10px 12px; }
+.thesis-block-label { font-family: var(--mono); font-size: 9px; color: var(--text3); letter-spacing: .1em; text-transform: uppercase; margin-bottom: 5px; }
+.thesis-block-val { font-size: 11px; color: var(--text2); line-height: 1.5; }
+.thesis-footer { display: flex; align-items: center; gap: 10px; }
+.thesis-status { font-family: var(--mono); font-size: 10px; }
+
+/* ─── JOURNAL FORM ───────────────────────────────────────── */
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.form-group { display: flex; flex-direction: column; gap: 6px; }
+.form-group.full { grid-column: 1 / -1; }
+.form-label { font-family: var(--mono); font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: var(--text3); }
+.form-input {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 8px 12px;
+  font-family: var(--sans);
+  font-size: 12px;
+  color: var(--text);
+  outline: none;
+  transition: border-color .15s;
+}
+.form-input:focus { border-color: var(--accent); }
+.form-input::placeholder { color: var(--text3); }
+select.form-input option { background: var(--bg2); }
+.btn-add {
+  background: var(--accent);
+  color: var(--bg);
+  border: none;
+  border-radius: var(--radius);
+  padding: 9px 20px;
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  font-weight: 700;
+  transition: opacity .15s, transform .1s;
+}
+.btn-add:hover { opacity: .9; transform: translateY(-1px); }
+.btn-sm {
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 5px 12px;
+  font-family: var(--mono);
+  font-size: 9px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--text3);
+  cursor: pointer;
+  transition: border-color .15s, color .15s;
+}
+.btn-sm:hover { border-color: var(--accent2); color: var(--accent2); }
+.btn-del {
+  background: none;
+  border: none;
+  font-family: var(--mono);
+  font-size: 9px;
+  color: var(--text3);
+  cursor: pointer;
+  padding: 0;
+  transition: color .15s;
+}
+.btn-del:hover { color: var(--red); }
+
+/* ─── CALENDAR ───────────────────────────────────────────── */
+.cal-item {
+  display: flex; gap: 16px; align-items: flex-start;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.cal-item:last-child { border-bottom: none; }
+.cal-date { font-family: var(--mono); font-size: 10px; color: var(--text3); min-width: 48px; padding-top: 2px; }
+.cal-body { flex: 1; }
+.cal-name { font-size: 12px; font-weight: 600; color: var(--text); margin-bottom: 3px; }
+.cal-sub { font-size: 11px; color: var(--text2); line-height: 1.5; }
+
+/* ─── CORRELATIONS ───────────────────────────────────────── */
+.corr-item {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+.corr-item:last-child { border-bottom: none; }
+.corr-pair { font-family: var(--mono); font-size: 11px; color: var(--text); margin-bottom: 5px; display: flex; align-items: center; gap: 10px; }
+.corr-impl { font-size: 11px; color: var(--text2); line-height: 1.5; }
+
+/* ─── SCROLLBAR ──────────────────────────────────────────── */
+::-webkit-scrollbar { width: 4px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border-bright); border-radius: 2px; }
+
+/* ─── ANIMATIONS ─────────────────────────────────────────── */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.panel.active > * {
+  animation: fadeUp .25s ease forwards;
+}
+.panel.active > *:nth-child(2) { animation-delay: .04s; }
+.panel.active > *:nth-child(3) { animation-delay: .08s; }
+.panel.active > *:nth-child(4) { animation-delay: .12s; }
+.panel.active > *:nth-child(5) { animation-delay: .16s; }
+
+/* ─── RESPONSIVE ─────────────────────────────────────────── */
+@media (max-width: 768px) {
+  header { padding: 0 16px; }
+  nav { padding: 8px 16px 0; overflow-x: auto; }
+  .panel { padding: 20px 16px; }
+  .grid-2, .grid-3, .thesis-grid, .form-grid { grid-template-columns: 1fr; }
+  .pulse-strip { grid-template-columns: repeat(2, 1fr); }
+}
+</style>
+</head>
+<body>
+
+<div class="shell">
+
+<!-- HEADER -->
+<header>
+  <div class="logo">Macro<span>//</span>CMD</div>
+  <div class="header-right">
+    <div id="clock"></div>
+    <div class="datestamp" id="datestr"></div>
+    <div class="regime-badge">Stagflation Risk</div>
+  </div>
+</header>
+
+<!-- NAV -->
+<nav>
+  <button class="nav-btn active" onclick="show('monitor',this)">Monitor</button>
+  <button class="nav-btn" onclick="show('regime',this)">Regime</button>
+  <button class="nav-btn" onclick="show('thesis',this)">Theses</button>
+  <button class="nav-btn" onclick="show('india',this)">India</button>
+  <button class="nav-btn" onclick="show('correlations',this)">Correlations</button>
+  <button class="nav-btn" onclick="show('calendar',this)">Calendar</button>
+</nav>
+
+<!-- ══ PANEL: MONITOR ══════════════════════════════════════ -->
+<div id="monitor" class="panel active">
+
+  <div class="section-label">Global pulse — Apr 19 2026</div>
+
+  <div class="pulse-strip">
+    <div class="pulse-item">
+      <div class="pulse-label">DXY</div>
+      <div class="pulse-val">97.96</div>
+      <div class="pulse-chg chg-dn">▼ 0.26% · Weak</div>
+    </div>
+    <div class="pulse-item">
+      <div class="pulse-label">US 10Y</div>
+      <div class="pulse-val">4.29%</div>
+      <div class="pulse-chg chg-dn">▼ 6bps wk · Easing</div>
+    </div>
+    <div class="pulse-item">
+      <div class="pulse-label">Brent Crude</div>
+      <div class="pulse-val">$94.5</div>
+      <div class="pulse-chg chg-dn">▼ 2.1% · Ceasefire</div>
+    </div>
+    <div class="pulse-item">
+      <div class="pulse-label">Gold</div>
+      <div class="pulse-val">$4,867</div>
+      <div class="pulse-chg chg-up">▲ 1.65% · ATH</div>
+    </div>
+    <div class="pulse-item">
+      <div class="pulse-label">VIX</div>
+      <div class="pulse-val">17.48</div>
+      <div class="pulse-chg chg-dn">▼ 2.56%</div>
+    </div>
+    <div class="pulse-item">
+      <div class="pulse-label">USD/INR</div>
+      <div class="pulse-val">92.61</div>
+      <div class="pulse-chg chg-neu">— Stable</div>
+    </div>
+    <div class="pulse-item">
+      <div class="pulse-label">S&amp;P 500</div>
+      <div class="pulse-val">7,139</div>
+      <div class="pulse-chg chg-up">▲ 1.38%</div>
+    </div>
+    <div class="pulse-item">
+      <div class="pulse-label">Nifty 50</div>
+      <div class="pulse-val">24,370</div>
+      <div class="pulse-chg chg-up">▲ 0.72%</div>
+    </div>
+  </div>
+
+  <div class="info-box">
+    <strong>Week of Apr 19:</strong> US-Iran 10-day ceasefire → Brent -10%+ from $100+ highs. Strait of Hormuz on "coordinated route" protocol. Gold at new ATH $4,867 (+42% YoY). RBI held repo at 5.25% Apr 8, revised FY27 inflation to 4.6%, GDP cut to 6.9%. S&P near ATH on tariff resolution + AI earnings.
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">Equity indices</div>
+      <table class="dt">
+        <thead><tr><th>Index</th><th>Level</th><th>Day</th><th>Signal</th></tr></thead>
+        <tbody>
+          <tr><td class="name">S&amp;P 500</td><td class="mono">7,139</td><td class="chg-up mono">+1.38%</td><td><span class="badge b-green">Risk-on</span></td></tr>
+          <tr><td class="name">Nasdaq</td><td class="mono">24,498</td><td class="chg-up mono">+1.64%</td><td><span class="badge b-green">Risk-on</span></td></tr>
+          <tr><td class="name">Dow Jones</td><td class="mono">49,643</td><td class="chg-up mono">+2.19%</td><td><span class="badge b-green">Risk-on</span></td></tr>
+          <tr><td class="name">Russell 2000</td><td class="mono">2,782</td><td class="chg-up mono">+2.30%</td><td><span class="badge b-green">Broad</span></td></tr>
+          <tr><td class="name">Nifty 50</td><td class="mono">24,370</td><td class="chg-up mono">+0.72%</td><td><span class="badge b-blue">Recovering</span></td></tr>
+          <tr><td class="name">Sensex</td><td class="mono">78,494</td><td class="chg-up mono">+0.65%</td><td><span class="badge b-blue">Recovering</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card">
+      <div class="card-title">Rates, FX &amp; commodities</div>
+      <table class="dt">
+        <thead><tr><th>Asset</th><th>Level</th><th>Signal</th></tr></thead>
+        <tbody>
+          <tr><td class="name">US 2Y yield</td><td class="mono">4.75%</td><td><span class="badge b-red">2s10s -46bps</span></td></tr>
+          <tr><td class="name">US 10Y yield</td><td class="mono">4.29%</td><td><span class="badge b-amber">Watch</span></td></tr>
+          <tr><td class="name">India 10Y</td><td class="mono">7.28%</td><td><span class="badge b-neu">Stable</span></td></tr>
+          <tr><td class="name">EUR/USD</td><td class="mono">1.088</td><td><span class="badge b-blue">USD weak</span></td></tr>
+          <tr><td class="name">USD/JPY</td><td class="mono">151.2</td><td><span class="badge b-amber">BOJ watch</span></td></tr>
+          <tr><td class="name">Copper</td><td class="mono">$4.58</td><td><span class="badge b-green">Bullish</span></td></tr>
+          <tr><td class="name">WTI crude</td><td class="mono">$91.7</td><td><span class="badge b-amber">Ceasefire</span></td></tr>
+          <tr><td class="name">Gold</td><td class="mono">$4,867</td><td><span class="badge b-acc">ATH</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="section-label">Manual update — enter today's numbers</div>
+  <div class="card" style="margin-bottom:0">
+    <div class="card-title">Quick update strip</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px" id="update-grid"></div>
+    <div style="margin-top:14px">
+      <button class="btn-add" onclick="applyUpdates()">Apply Updates</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ PANEL: REGIME ═══════════════════════════════════════ -->
+<div id="regime" class="panel">
+
+  <div class="alert">
+    <strong>Current regime: Stagflation Risk</strong> — Growth decelerating (RBI -50bps GDP to 6.9%; US PMI 49 contracting) + Inflation re-accelerating (US CPI 3.3% — largest MoM since Jun 2022; India FY27 forecast 4.6%). Driven by Middle East conflict → crude shock → pass-through. Ceasefire provides temporary oil relief; Hormuz tail risk persists.
+  </div>
+
+  <div class="section-label">Growth × Inflation matrix</div>
+  <div class="regime-grid">
+    <div class="rc">
+      <div class="rc-label">Growth ↑ + Inflation ↓</div>
+      <div class="rc-name">Goldilocks</div>
+      <div class="rc-tag">Long equities · Long duration · Long EM</div>
+    </div>
+    <div class="rc">
+      <div class="rc-label">Growth ↑ + Inflation ↑</div>
+      <div class="rc-name">Reflation</div>
+      <div class="rc-tag">Commodities OW · Financials · Short dur</div>
+    </div>
+    <div class="rc here">
+      <div class="rc-label">Growth ↓ + Inflation ↑</div>
+      <div class="rc-name">Stagflation Risk ←</div>
+      <div class="rc-tag">Apr 2026 — Gold · Commodities · Defensives</div>
+    </div>
+    <div class="rc">
+      <div class="rc-label">Growth ↓ + Inflation ↓</div>
+      <div class="rc-name">Deflation Risk</div>
+      <div class="rc-tag">Long duration · Cash · Defensives</div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">Regime signals</div>
+      <div class="sig-row"><span class="sig-name"><span class="dot dot-r"></span>US PMI Mfg</span><span class="sig-val">49.0 — contracting</span></div>
+      <div class="sig-row"><span class="sig-name"><span class="dot dot-r"></span>US CPI YoY</span><span class="sig-val">3.3% — re-accelerating</span></div>
+      <div class="sig-row"><span class="sig-name"><span class="dot dot-a"></span>Fed path 2026</span><span class="sig-val">1 cut priced</span></div>
+      <div class="sig-row"><span class="sig-name"><span class="dot dot-g"></span>US Payrolls</span><span class="sig-val">+228k — resilient</span></div>
+      <div class="sig-row"><span class="sig-name"><span class="dot dot-r"></span>Yield curve</span><span class="sig-val">Inverted −46bps</span></div>
+      <div class="sig-row"><span class="sig-name"><span class="dot dot-a"></span>HY spreads</span><span class="sig-val">340bps — widening</span></div>
+      <div class="sig-row"><span class="sig-name"><span class="dot dot-a"></span>Brent crude</span><span class="sig-val">$94.5 — elevated</span></div>
+      <div class="sig-row"><span class="sig-name"><span class="dot dot-g"></span>Gold</span><span class="sig-val">$4,867 — safe haven</span></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Stagflation playbook</div>
+      <div class="sig-row"><span class="sig-name">Gold</span><span><span class="badge b-acc">Strong OW</span></span></div>
+      <div class="sig-row"><span class="sig-name">Commodities (energy)</span><span><span class="badge b-green">Overweight</span></span></div>
+      <div class="sig-row"><span class="sig-name">Defensives</span><span><span class="badge b-green">Overweight</span></span></div>
+      <div class="sig-row"><span class="sig-name">India capex</span><span><span class="badge b-blue">Selective OW</span></span></div>
+      <div class="sig-row"><span class="sig-name">EM equities</span><span><span class="badge b-neu">Neutral</span></span></div>
+      <div class="sig-row"><span class="sig-name">US duration</span><span><span class="badge b-red">Underweight</span></span></div>
+      <div class="sig-row"><span class="sig-name">Growth / Tech</span><span><span class="badge b-amber">Cautious</span></span></div>
+      <div class="sig-row"><span class="sig-name">Cash / T-Bills</span><span><span class="badge b-amber">Hold</span></span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Regime change triggers — what would shift us?</div>
+    <div class="sig-row"><span class="sig-name">Brent falls below $75 sustained + Hormuz reopens</span><span><span class="badge b-blue">→ Reflation</span></span></div>
+    <div class="sig-row"><span class="sig-name">US PMI recovers above 52 for 2 months</span><span><span class="badge b-blue">→ Reflation</span></span></div>
+    <div class="sig-row"><span class="sig-name">CPI re-accelerates above 4.5%</span><span><span class="badge b-red">→ Full stagflation</span></span></div>
+    <div class="sig-row"><span class="sig-name">Payrolls go negative 2 consecutive months</span><span><span class="badge b-red">→ Recession</span></span></div>
+    <div class="sig-row"><span class="sig-name">Fed signals 4+ cuts; inflation drops below 2.5%</span><span><span class="badge b-green">→ Goldilocks</span></span></div>
+  </div>
+</div>
+
+<!-- ══ PANEL: THESES ═══════════════════════════════════════ -->
+<div id="thesis" class="panel">
+  <div id="thesis-list"></div>
+
+  <div class="section-label">Add new thesis</div>
+  <div class="card">
+    <div class="card-title">New thesis entry</div>
+    <div class="form-grid">
+      <div class="form-group full"><div class="form-label">Thesis title</div><input class="form-input" id="f-title" placeholder="e.g. Japan yield curve control breakdown"></div>
+      <div class="form-group full"><div class="form-label">Expression / instrument</div><input class="form-input" id="f-expr" placeholder="e.g. Short JGBs; long USD/JPY; long Nikkei hedged"></div>
+      <div class="form-group full"><div class="form-label">Macro driver</div><input class="form-input" id="f-driver" placeholder="e.g. BOJ forced to abandon YCC as JGB yields hit ceiling"></div>
+      <div class="form-group full"><div class="form-label">Kill switch</div><input class="form-input" id="f-kill" placeholder="e.g. BOJ doubles YCC band; deflation returns; yen < 140"></div>
+      <div class="form-group">
+        <div class="form-label">Conviction</div>
+        <select class="form-input" id="f-conv"><option>High</option><option>Medium</option><option>Low</option></select>
+      </div>
+      <div class="form-group">
+        <div class="form-label">Status</div>
+        <select class="form-input" id="f-status"><option>Active</option><option>Watch</option><option>Closed</option></select>
+      </div>
+    </div>
+    <button class="btn-add" onclick="addThesis()">Add Thesis</button>
+  </div>
+</div>
+
+<!-- ══ PANEL: INDIA ════════════════════════════════════════ -->
+<div id="india" class="panel">
+  <div class="section-label">India macro — April 2026</div>
+
+  <div class="pulse-strip" style="grid-template-columns:repeat(auto-fit,minmax(120px,1fr))">
+    <div class="pulse-item"><div class="pulse-label">Repo rate</div><div class="pulse-val">5.25%</div><div class="pulse-chg chg-neu">Held Apr 8</div></div>
+    <div class="pulse-item"><div class="pulse-label">FY27 CPI est</div><div class="pulse-val">4.6%</div><div class="pulse-chg chg-dn">Revised ↑</div></div>
+    <div class="pulse-item"><div class="pulse-label">FY27 GDP est</div><div class="pulse-val">6.9%</div><div class="pulse-chg chg-dn">Cut −50bps</div></div>
+    <div class="pulse-item"><div class="pulse-label">USD/INR</div><div class="pulse-val">92.61</div><div class="pulse-chg chg-dn">₹95 hit Mar</div></div>
+    <div class="pulse-item"><div class="pulse-label">India 10Y</div><div class="pulse-val">7.28%</div><div class="pulse-chg chg-neu">Stable</div></div>
+    <div class="pulse-item"><div class="pulse-label">India VIX</div><div class="pulse-val">14.2</div><div class="pulse-chg chg-up">Low — calm</div></div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">RBI April 2026 MPC — key outputs</div>
+      <div class="sig-row"><span class="sig-name">Repo rate</span><span><span class="badge b-neu">Held 5.25%</span></span></div>
+      <div class="sig-row"><span class="sig-name">FY27 inflation forecast</span><span><span class="badge b-red">4.6% (was 4.2%)</span></span></div>
+      <div class="sig-row"><span class="sig-name">FY27 GDP forecast</span><span><span class="badge b-red">6.9% (was 7.4%)</span></span></div>
+      <div class="sig-row"><span class="sig-name">Inflation peak RBI view</span><span><span class="badge b-amber">Q3 FY27</span></span></div>
+      <div class="sig-row"><span class="sig-name">Key upside risks flagged</span><span><span class="badge b-red">Energy + El Niño</span></span></div>
+      <div class="sig-row"><span class="sig-name">Rate cut window</span><span><span class="badge b-amber">H2 FY27 earliest</span></span></div>
+      <div class="sig-row"><span class="sig-name">Rupee low in cycle</span><span><span class="badge b-red">₹95.22 in March</span></span></div>
+    </div>
+    <div class="card">
+      <div class="card-title">India macro scorecard</div>
+      <div class="sig-row"><span class="sig-name">CPI Feb 2026</span><span class="sig-val">3.2% — below target</span></div>
+      <div class="sig-row"><span class="sig-name">PMI Manufacturing</span><span class="sig-val">57.5 — strong</span></div>
+      <div class="sig-row"><span class="sig-name">PMI Services</span><span class="sig-val">58.5 — strong</span></div>
+      <div class="sig-row"><span class="sig-name">FY26 GDP final</span><span class="sig-val">7.6%</span></div>
+      <div class="sig-row"><span class="sig-name">Current account (% GDP)</span><span class="sig-val">−1.2% — crude risk</span></div>
+      <div class="sig-row"><span class="sig-name">Forex reserves</span><span class="sig-val">~$658B</span></div>
+      <div class="sig-row"><span class="sig-name">Nifty forward P/E</span><span class="sig-val">~20x — fair</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">India sector positioning — Apr 2026</div>
+    <div class="sig-row"><span class="sig-name">Infra / capex</span><span><span class="badge b-acc">Strong OW</span></span></div>
+    <div class="sig-row"><span class="sig-name">PSU banks</span><span><span class="badge b-green">Overweight</span></span></div>
+    <div class="sig-row"><span class="sig-name">Energy (PSU oil)</span><span><span class="badge b-amber">Neutral — crude cuts</span></span></div>
+    <div class="sig-row"><span class="sig-name">IT / tech</span><span><span class="badge b-neu">Neutral</span></span></div>
+    <div class="sig-row"><span class="sig-name">FMCG</span><span><span class="badge b-red">Underweight</span></span></div>
+    <div class="sig-row"><span class="sig-name">Pharma</span><span><span class="badge b-blue">Defensive OW</span></span></div>
+    <div class="sig-row"><span class="sig-name">Real estate</span><span><span class="badge b-amber">Watch — rate sensitivity</span></span></div>
+    <div class="sig-row"><span class="sig-name">Gold / metals</span><span><span class="badge b-acc">Strong OW</span></span></div>
+  </div>
+</div>
+
+<!-- ══ PANEL: CORRELATIONS ═════════════════════════════════ -->
+<div id="correlations" class="panel">
+  <div class="section-label">Key macro correlations — weekly read</div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">Core pairs</div>
+      <div class="corr-item">
+        <div class="corr-pair">DXY ↑ / EM ↓ <span class="badge b-blue">Strong inverse</span></div>
+        <div class="corr-impl">DXY at 98 = neutral-positive for EM. Dollar below 97 = add India/EM. Above 102 = reduce.</div>
+      </div>
+      <div class="corr-item">
+        <div class="corr-pair">Oil ↑ / India CAD ↓ <span class="badge b-red">Structural negative</span></div>
+        <div class="corr-impl">Every $10 Brent rise = ~$14B CAD widening. $94 oil = CAD ~−1.2% GDP. Watch INR.</div>
+      </div>
+      <div class="corr-item">
+        <div class="corr-pair">US 10Y ↑ / Growth ↓ <span class="badge b-red">Rate sensitive</span></div>
+        <div class="corr-impl">4.29% = neutral. Above 4.5% = reduce Nasdaq/growth. Below 4% = add duration.</div>
+      </div>
+      <div class="corr-item">
+        <div class="corr-pair">Copper ↑ / Global PMI ↑ <span class="badge b-green">Leading indicator</span></div>
+        <div class="corr-impl">Copper $4.58 rising. Leads PMI by 4–8 weeks. Buy cyclicals early when copper inflects.</div>
+      </div>
+      <div class="corr-item">
+        <div class="corr-pair">HY Spread / Risk <span class="badge b-amber">Widening — watch</span></div>
+        <div class="corr-impl">340bps. Below 300 = risk-on. Above 400 = caution. Above 500 = full risk-off.</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Current divergences (anomalies to watch)</div>
+      <div class="corr-item">
+        <div class="corr-pair">Gold ↑ + DXY weak <span class="badge b-acc">Both gold-bullish</span></div>
+        <div class="corr-impl">Gold $4,867 + DXY 98. Dollar weakness amplifying geopolitical safe haven bid. Historically resolves via DXY recovery — watch if gold holds on DXY bounce.</div>
+      </div>
+      <div class="corr-item">
+        <div class="corr-pair">Yield curve inverted / Equities at ATH <span class="badge b-amber">Classic contradiction</span></div>
+        <div class="corr-impl">2s10s at −46bps (recession signal) yet S&P near ATH. Market saying: soft landing still base case. Copper rising supports this. If Copper rolls over — trust the curve.</div>
+      </div>
+      <div class="corr-item">
+        <div class="corr-pair">Crude ↓ on ceasefire / Gold ↑ <span class="badge b-blue">Divergence</span></div>
+        <div class="corr-impl">Oil fell on ceasefire but gold held ATHs. Suggests gold bid is structural (CB buying, dollar weakness) not purely geopolitical. Gold upside independent of oil.</div>
+      </div>
+      <div class="corr-item">
+        <div class="corr-pair">India VIX low / INR at 92 <span class="badge b-amber">Complacency risk?</span></div>
+        <div class="corr-impl">Domestic calm (VIX 14) but INR weakened to ₹95 in March. RBI intervention masking tension. Watch FII flows — any reversal re-pressures INR.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ PANEL: CALENDAR ═════════════════════════════════════ -->
+<div id="calendar" class="panel">
+  <div class="section-label">Macro event calendar — Apr–Jun 2026</div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">United States</div>
+      <div class="cal-item">
+        <div class="cal-date">Apr 24</div>
+        <div class="cal-body">
+          <div class="cal-name">US GDP Q1 2026 (advance) <span class="badge b-red" style="margin-left:6px">High</span></div>
+          <div class="cal-sub">Est. +2.1% QoQ annualised. War effect on Q1 consumption and investment. Miss = growth fears spike.</div>
+        </div>
+      </div>
+      <div class="cal-item">
+        <div class="cal-date">Apr 30</div>
+        <div class="cal-body">
+          <div class="cal-name">PCE Deflator (Mar) <span class="badge b-red" style="margin-left:6px">High</span></div>
+          <div class="cal-sub">Fed's preferred inflation gauge. After CPI +0.9% MoM in March, PCE likely elevated. Above 3.5% YoY = no cut narrative.</div>
+        </div>
+      </div>
+      <div class="cal-item">
+        <div class="cal-date">May 7</div>
+        <div class="cal-body">
+          <div class="cal-name">FOMC Meeting <span class="badge b-red" style="margin-left:6px">High</span></div>
+          <div class="cal-sub">No cut expected. Watch Powell tone — does stagflation risk change the reaction function? Any hint of hike = major risk-off.</div>
+        </div>
+      </div>
+      <div class="cal-item">
+        <div class="cal-date">May 2</div>
+        <div class="cal-body">
+          <div class="cal-name">Non-Farm Payrolls (Apr) <span class="badge b-red" style="margin-left:6px">High</span></div>
+          <div class="cal-sub">Est. +220k. War effect on sentiment and hiring. Below +150k = slowdown confirmed. Above +280k = stagflation risk ↑.</div>
+        </div>
+      </div>
+      <div class="cal-item">
+        <div class="cal-date">May 13</div>
+        <div class="cal-body">
+          <div class="cal-name">US CPI (Apr) <span class="badge b-red" style="margin-left:6px">High</span></div>
+          <div class="cal-sub">Will crude price relief show up? Ceasefire effect on April energy prices. If CPI falls toward 3% = relief rally in bonds.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">India</div>
+      <div class="cal-item">
+        <div class="cal-date">May 14</div>
+        <div class="cal-body">
+          <div class="cal-name">India CPI (Apr) <span class="badge b-amber" style="margin-left:6px">Medium</span></div>
+          <div class="cal-sub">Crude pass-through begins in April data. Watch if CPI breaks above 4% — would confirm RBI's 4.6% FY27 forecast.</div>
+        </div>
+      </div>
+      <div class="cal-item">
+        <div class="cal-date">May 14</div>
+        <div class="cal-body">
+          <div class="cal-name">India IIP (Mar) <span class="badge b-amber" style="margin-left:6px">Medium</span></div>
+          <div class="cal-sub">Industrial production proxy for capex cycle health. Sustained >5% = capex thesis intact.</div>
+        </div>
+      </div>
+      <div class="cal-item">
+        <div class="cal-date">May 30</div>
+        <div class="cal-body">
+          <div class="cal-name">India Q4 FY26 GDP <span class="badge b-red" style="margin-left:6px">High</span></div>
+          <div class="cal-sub">Full year FY26 confirmation. RBI estimate 7.6%. Any significant miss changes FY27 base assumptions.</div>
+        </div>
+      </div>
+      <div class="cal-item">
+        <div class="cal-date">Ongoing</div>
+        <div class="cal-body">
+          <div class="cal-name">US-Iran ceasefire watch <span class="badge b-red" style="margin-left:6px">Tail risk</span></div>
+          <div class="cal-sub">10-day ceasefire expires ~Apr 28. Extension = crude stays soft. Breakdown = crude re-spikes to $100+, INR pressure, India macro deteriorates fast.</div>
+        </div>
+      </div>
+      <div class="cal-item">
+        <div class="cal-date">Jun</div>
+        <div class="cal-body">
+          <div class="cal-name">Monsoon onset (Kerala) <span class="badge b-amber" style="margin-left:6px">India-specific</span></div>
+          <div class="cal-sub">Normal monsoon = food CPI relief H2 FY27. El Niño risk flagged by RBI. Delayed onset = food inflation risk, RBI stays on hold longer.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div><!-- end shell -->
+
+<script>
+// ── CLOCK ─────────────────────────────────────────────────
+function updateClock() {
+  const now = new Date();
+  document.getElementById('clock').textContent =
+    now.toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit', second:'2-digit', timeZone:'Asia/Kolkata'}) + ' IST';
+  document.getElementById('datestr').textContent =
+    now.toLocaleDateString('en-GB', {day:'2-digit', month:'short', year:'numeric', timeZone:'Asia/Kolkata'});
+}
+updateClock();
+setInterval(updateClock, 1000);
+
+// ── TABS ──────────────────────────────────────────────────
+function show(id, btn) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  btn.classList.add('active');
+}
+
+// ── THESIS STORAGE ────────────────────────────────────────
+const DEFAULT_THESES = [
+  { id: 1, title: 'India capex supercycle', expr: 'Long Nifty Infra ETF; L&T; BHEL; PSU banks', driver: 'Govt capex 3.4% of GDP; PLI-led private revival; post-election spending acceleration', kill: 'Fiscal consolidation; crude > $110 sustained; IIP < 3% for 3 months', conv: 'High', status: 'Active', date: 'Jan 2026' },
+  { id: 2, title: 'West Asia conflict = crude & INR pressure', expr: 'Long gold (MCX/SGBs); hedge USD/INR via NDF', driver: 'Hormuz risk; US naval blockade on Iranian ports; ceasefire fragile; Israel-Lebanon strikes', kill: 'Ceasefire extends 60+ days; Brent falls below $75; Hormuz fully reopens', conv: 'High', status: 'Active', date: 'Mar 2026' },
+  { id: 3, title: 'Gold secular bull — $5,000 target', expr: 'Gold ETFs (Nippon, SBI); MCX futures; Sovereign Gold Bonds', driver: 'CB buying + dollar weakness (DXY 98) + geopolitics + 47 ATHs in 2025; real rate ceiling', kill: 'Fed pivots hawkish; DXY > 108 sustained; major geopolitical de-escalation', conv: 'High', status: 'Active', date: 'Dec 2025' },
+  { id: 4, title: 'RBI rate cut cycle — delayed but coming', expr: 'Long India 10Y G-Sec; long duration bond funds', driver: 'RBI inflation peaks Q3 FY27; crude eases H2; rate cuts H2 FY27; real rates elevated', kill: 'Crude re-accelerates >$110; food inflation >6%; FY27 CPI >5.5%', conv: 'Medium', status: 'Watch', date: 'Apr 2026' },
+  { id: 5, title: 'GCC infrastructure supercycle', expr: 'Long MSCI Saudi ETF; UAE infra plays; Gulf cement', driver: 'Oil revenues → Vision 2030 capex; post-conflict reconstruction demand; fiscal surpluses', kill: 'Brent falls below $65 sustained; OPEC+ discipline breaks; political instability', conv: 'High', status: 'Active', date: 'Nov 2025' },
+];
+
+function loadTheses() {
+  try {
+    const saved = localStorage.getItem('macro_theses');
+    return saved ? JSON.parse(saved) : DEFAULT_THESES;
+  } catch(e) { return DEFAULT_THESES; }
+}
+function saveTheses(arr) {
+  try { localStorage.setItem('macro_theses', JSON.stringify(arr)); } catch(e) {}
+}
+
+function convBadge(c) {
+  if (c === 'High')   return '<span class="badge b-acc">High</span>';
+  if (c === 'Medium') return '<span class="badge b-amber">Medium</span>';
+  return '<span class="badge b-neu">Low</span>';
+}
+function statusBadge(s) {
+  if (s === 'Active') return '<span class="badge b-green">Active</span>';
+  if (s === 'Watch')  return '<span class="badge b-amber">Watch</span>';
+  return '<span class="badge b-red">Closed</span>';
+}
+
+function renderTheses() {
+  const theses = loadTheses();
+  const el = document.getElementById('thesis-list');
+  if (!theses.length) {
+    el.innerHTML = '<p style="color:var(--text3);font-size:12px;padding:1rem 0">No theses yet. Add one below.</p>';
+    return;
+  }
+  el.innerHTML = theses.map(t => `
+    <div class="thesis">
+      <div class="thesis-header">
+        <div class="thesis-title">${t.title}</div>
+        <div style="display:flex;gap:8px;align-items:center">${convBadge(t.conv)} ${statusBadge(t.status)}</div>
+      </div>
+      <div class="thesis-meta">${t.date} &nbsp;·&nbsp; ${t.expr}</div>
+      <div class="thesis-grid">
+        <div class="thesis-block">
+          <div class="thesis-block-label">Macro driver</div>
+          <div class="thesis-block-val">${t.driver}</div>
+        </div>
+        <div class="thesis-block">
+          <div class="thesis-block-label">Kill switch</div>
+          <div class="thesis-block-val" style="color:rgba(240,100,100,.8)">${t.kill}</div>
+        </div>
+      </div>
+      <div class="thesis-footer">
+        <button class="btn-del" onclick="deleteThesis(${t.id})">Remove</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function addThesis() {
+  const title  = document.getElementById('f-title').value.trim();
+  const expr   = document.getElementById('f-expr').value.trim();
+  const driver = document.getElementById('f-driver').value.trim();
+  const kill   = document.getElementById('f-kill').value.trim();
+  const conv   = document.getElementById('f-conv').value;
+  const status = document.getElementById('f-status').value;
+  if (!title || !expr || !driver || !kill) { alert('Please fill in all fields.'); return; }
+  const theses = loadTheses();
+  const id = Date.now();
+  const date = new Date().toLocaleDateString('en-GB', {month:'short', year:'numeric'});
+  theses.unshift({ id, title, expr, driver, kill, conv, status, date });
+  saveTheses(theses);
+  ['f-title','f-expr','f-driver','f-kill'].forEach(id => document.getElementById(id).value = '');
+  renderTheses();
+  show('thesis', document.querySelectorAll('.nav-btn')[2]);
+}
+
+function deleteThesis(id) {
+  const theses = loadTheses().filter(t => t.id !== id);
+  saveTheses(theses);
+  renderTheses();
+}
+
+// ── QUICK UPDATE STRIP ────────────────────────────────────
+const updateFields = [
+  { id: 'u-dxy',    label: 'DXY',       sel: '.pulse-val', pIdx: 0 },
+  { id: 'u-10y',    label: 'US 10Y',    sel: '.pulse-val', pIdx: 1 },
+  { id: 'u-brent',  label: 'Brent ($)', sel: '.pulse-val', pIdx: 2 },
+  { id: 'u-gold',   label: 'Gold ($)',  sel: '.pulse-val', pIdx: 3 },
+  { id: 'u-vix',    label: 'VIX',       sel: '.pulse-val', pIdx: 4 },
+  { id: 'u-inr',    label: 'USD/INR',   sel: '.pulse-val', pIdx: 5 },
+  { id: 'u-sp',     label: 'S&P 500',   sel: '.pulse-val', pIdx: 6 },
+  { id: 'u-nifty',  label: 'Nifty',     sel: '.pulse-val', pIdx: 7 },
+];
+
+const grid = document.getElementById('update-grid');
+updateFields.forEach(f => {
+  const div = document.createElement('div');
+  div.innerHTML = `
+    <div class="form-group">
+      <div class="form-label">${f.label}</div>
+      <input class="form-input" id="${f.id}" placeholder="new value">
+    </div>`;
+  grid.appendChild(div);
+});
+
+function applyUpdates() {
+  const pulseVals = document.querySelectorAll('#monitor .pulse-val');
+  updateFields.forEach((f, i) => {
+    const inp = document.getElementById(f.id);
+    if (inp && inp.value.trim()) {
+      if (pulseVals[i]) pulseVals[i].textContent = inp.value.trim();
+      inp.value = '';
+    }
+  });
+}
+
+renderTheses();
+</script>
+</body>
+</html>
